@@ -124,6 +124,15 @@ export function HeaderNotificationsBell({ charSlot }: { charSlot: number }) {
             {}
           );
         }
+        // Mirrors Chud.tsx: Full Rest's setHpToMax above already restored
+        // HP to full, so a still-pending "hp-zero" (the "You Have
+        // Collapsed" overlay in the HUD iframe) has nothing left to accept
+        // — drop it here too, since players can accept Full Rest from this
+        // bell on any page, not just the HUD.
+        if (n.kind === "full-rest") {
+          const pendingHpZero = notifications.find((item) => item.kind === "hp-zero");
+          if (pendingHpZero) removeNotification(pendingHpZero.id);
+        }
       }
       removeNotification(id);
       setNotifications(listNotifications());

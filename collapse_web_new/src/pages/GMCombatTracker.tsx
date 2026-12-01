@@ -691,7 +691,7 @@ const STATUS_EFFECTS_CATALOG: { name: string; effect: string }[] = [
   { name: "Taunted", effect: "Must target Taunter with Combat Action or lose 2AP" },
   { name: "Marked", effect: "Cannot be Hidden" },
   { name: "Exposed", effect: "WT reduced by 1" },
-  { name: "Nullified", effect: "Cannot use Mod Engrams" },
+  { name: "Nullified", effect: "Cannot use Engrams" },
   { name: "Overheated", effect: "Cannot use Grit" },
   { name: "Irradiated", effect: "Lose 1 Grit" },
   { name: "Afflicted (Poison, Burn, Suffocation etc)", effect: "At the bottom of your turn, roll a dice, on evens reduce WT by 1, on odds, nothing happens." },
@@ -929,20 +929,20 @@ const EditRow: React.FC<EditRowProps> = ({ c, index, isLast, onChange, onRemove,
 
   return (
     <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, padding: "0.9rem 1rem", marginBottom: "0.55rem" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: "0.8rem" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: "0.8rem", flexWrap: "wrap", rowGap: 8 }}>
         <div style={{ minWidth: 24, color: "var(--muted)", fontWeight: 700, fontSize: "0.85rem", textAlign: "center" }}>
           {index + 1}
         </div>
         {editingName ? (
           <input
             autoFocus
-            style={{ flex: 1, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.22)", borderRadius: 4, color: "#f8f9fa", padding: "0.3rem 0.5rem", fontSize: "16px" }}
+            style={{ flex: "1 1 140px", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.22)", borderRadius: 4, color: "#f8f9fa", padding: "0.3rem 0.5rem", fontSize: "16px" }}
             defaultValue={c.name}
             onBlur={(e) => { onChange({ ...c, name: e.target.value.trim() || c.name }); setEditingName(false); }}
             onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
           />
         ) : (
-          <span onClick={() => setEditingName(true)} style={{ flex: 1, fontWeight: 600, fontSize: "0.95rem", cursor: "text", display: "flex", alignItems: "center", gap: 8 }}>
+          <span onClick={() => setEditingName(true)} style={{ flex: "1 1 140px", fontWeight: 600, fontSize: "0.95rem", cursor: "text", display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             {c.avatarUrl ? (
               <img
                 src={c.avatarUrl}
@@ -952,7 +952,7 @@ const EditRow: React.FC<EditRowProps> = ({ c, index, isLast, onChange, onRemove,
             ) : (
               <span style={{ fontSize: "1.4rem" }}>{c.icon || ICONS[index % ICONS.length]}</span>
             )}
-            {c.name}
+            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.name}</span>
           </span>
         )}
         <button
@@ -1502,7 +1502,7 @@ const RunCard: React.FC<RunCardProps> = ({ c, index, total, onChange, onPrev, on
                     const raw = e.target.value;
                     onChange({ ...c, readinessResult: raw.trim() === "" ? undefined : Number(raw) });
                   }}
-                  style={{ ...INPUT, fontSize: "16px", width: 70, padding: "0.15rem 0.35rem" }}
+                  style={{ ...INPUT, fontSize: "16px", width: 96, padding: "0.15rem 0.35rem" }}
                 />
               </span>
             ) : (
@@ -2237,12 +2237,12 @@ export default function GMCombatTracker() {
   return (
     <div style={{ maxWidth: 700, margin: "0 auto", padding: "1rem 1rem 4rem" }}>
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem" }}>
-        <div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", rowGap: 8 }}>
+        <div style={{ flexShrink: 0 }}>
           <div style={{ fontSize: "0.68rem", textTransform: "uppercase", letterSpacing: "0.12em", color: "var(--muted)" }}>GM</div>
-          <h1 style={{ margin: "0.1rem 0 0", fontSize: "1.5rem" }}>Enemy Pool</h1>
+          <h1 style={{ margin: "0.1rem 0 0", fontSize: "1.5rem", whiteSpace: "nowrap" }}>Enemy Pool</h1>
         </div>
-        <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button
             onClick={() => setShowParties(true)}
             style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, color: "#f8f9fa", padding: "0.4rem 0.75rem", fontSize: "0.82rem", cursor: "pointer" }}
@@ -2333,7 +2333,16 @@ export default function GMCombatTracker() {
           index={safeIndex}
           total={combatants.length}
           onChange={updateCombatant}
-          onPrev={() => setRunIndex((i) => Math.max(0, i - 1))}
+          onPrev={() => setRunIndex((i) => {
+            if (i > 0) return i - 1;
+            // Already at the first combatant — step back across the round
+            // boundary into the last combatant of the previous round,
+            // mirroring onNext's forward wrap. No-op at Round 1 (there's no
+            // round 0 to go back into).
+            if (round <= 1) return i;
+            setRound((r) => r - 1);
+            return combatants.length > 0 ? combatants.length - 1 : 0;
+          })}
           onNext={() => setRunIndex((i) => {
             const next = i + 1;
             if (next >= combatants.length) { setRound((r) => r + 1); return 0; }

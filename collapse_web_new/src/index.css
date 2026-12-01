@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Courier+Prime:wght@400;700&display=optional');
+@import './styles/modifierBadges.css';
 
 /* Page header styles for responsive design */
 .page-header {

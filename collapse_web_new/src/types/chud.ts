@@ -43,6 +43,12 @@ export interface CollapseModifiers {
   totalAttackDefense: number;
   /** Applied automatically to every rolled Total, shown in its breakdown. */
   totalAll: number;
+  /** Where the Grit/Collapse bar's skull marker sits (1–6) — Narrative
+   * Death triggers when Collapse reaches this value instead of the bar's
+   * hardcoded max. Grit still always uses the full 6-box bar; this only
+   * moves the death threshold, set per slot in the AAG Collapse Modifiers
+   * section. Defaults to 6 (the end of the bar, i.e. the old behavior). */
+  collapseLimit: number;
 }
 
 // A named Collapse Table result with no number to adjust (e.g. "lose an

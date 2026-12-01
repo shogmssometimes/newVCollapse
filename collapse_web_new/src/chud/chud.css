@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Courier+Prime:wght@400;700&display=optional');
+@import '../styles/modifierBadges.css';
 
 /* ── Design tokens (dossier theme) ──────────────────────────────────────── */
 :root {
@@ -177,17 +178,9 @@ body::-webkit-scrollbar {
   letter-spacing: 0.03em;
 }
 
-.hp-max-modifier {
-  font-size: 0.7rem;
-  font-weight: 600;
-  /* Collapse Modifiers contrast against regular white stat text (UX
-     request) so an active modifier never blends in as "just the number".
-     !important because this span is nested inside .stat-label/.chip,
-     whose own "span" descendant-selector color rules (class+element,
-     higher specificity than this single class) would otherwise win and
-     silently repaint it back to the muted grey of the surrounding text. */
-  color: #ff6b6b !important;
-}
+/* .hp-max-modifier — moved to src/styles/modifierBadges.css, shared with
+   the main app (src/pages/Aag.tsx renders these components outside the
+   HUD iframe too, and needs the same red styling). */
 
 .hp-direct-input {
   font-size: 16px;
@@ -361,16 +354,9 @@ body::-webkit-scrollbar {
   font-variant-numeric: tabular-nums;
 }
 
-.core-value-modifier {
-  font-size: 0.65rem;
-  font-weight: 600;
-  /* !important for the same reason as .hp-max-modifier above — nested
-     inside .chip, whose ".chip span" rule otherwise wins on specificity
-     and silently repaints this back to grey. */
-  color: #ff6b6b !important;
-  margin-left: 4px;
-  font-variant-numeric: tabular-nums;
-}
+/* .core-value-modifier — moved to src/styles/modifierBadges.css, shared
+   with the main app (src/pages/Aag.tsx renders StatCard outside the HUD
+   iframe too, and needs the same red styling). */
 
 /* ── Derived stat chips ──────────────────────────────────────────────────── */
 
@@ -477,9 +463,10 @@ body::-webkit-scrollbar {
   align-items: center;
   gap: 6px;
   margin: 8px 0;
-  /* ~15% narrower than the full row width, per feedback that the full-width
-     bar felt oversized relative to its "assist a friend" use frequency. */
-  width: 85%;
+  /* Full width so its right edge lines up with the Method cards above it
+     (an earlier 85% width, meant to look less oversized, left a visible
+     gap on the right that read as misaligned). */
+  width: 100%;
 }
 
 .ganbare-method-box {
@@ -1205,6 +1192,23 @@ body::after {
   color: rgba(248, 250, 252, 0.55);
 }
 
+/* StatCard's visible gesture reminder (currently only used for WT), kept
+   in parity with the aag-page2.css duplicate used on the AAG page. */
+.stat-card-with-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+.stat-card-hint {
+  font-family: var(--font-display);
+  font-size: 0.57rem;
+  letter-spacing: 0.14em;
+  color: rgba(248, 250, 252, 0.55);
+  text-align: center;
+}
+
 .approach-die-size-feedback {
   position: absolute;
   inset: 0;
@@ -1353,6 +1357,28 @@ body::after {
    (the player already knows this; the hold-progress-fill sweep and the
    popup are enough feedback) — the Method name now fills the box alone,
    at a larger size since the row has nothing else competing for space. */
+/* No Dice Mode: the row is read-only reference text now (dice are
+   physical) — widen the box and stack name/value instead of the fixed
+   64px square sized only for a name, and drop the pointer cursor since
+   there's no gesture left to invite. */
+.method-row-roll-static {
+  width: auto;
+  min-width: 64px;
+  flex-direction: column;
+  gap: 2px;
+  cursor: default;
+  padding: 6px 10px;
+}
+.method-row-static-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.92);
+}
+.method-row-wardrobe-bonus {
+  margin-left: 0.25em;
+  color: #ffd43b;
+}
+
 .method-row-name {
   font-size: 0.85rem;
   font-family: var(--font-display);
@@ -1546,17 +1572,20 @@ body::after {
    are intentionally unscoped. */
 
 /* Sits behind the popup but above everything else, so a tap meant to
-   dismiss the popup lands on this (transparent) element instead of
-   whatever's underneath it (e.g. the HP card, Grit bar, Ganbare! overlay,
-   a Set Rolls row). It swallows pointerdown/pointerup AND only dismisses
-   on click — the whole gesture stays on this element from press to
-   release that way, instead of pointerdown dismissing (and un-rendering
-   the backdrop) while the pointerup/click of the same tap falls through
-   to whatever's really underneath. */
+   dismiss the popup lands on this element instead of whatever's
+   underneath it (e.g. the HP card, Grit bar, Ganbare! overlay, a Set
+   Rolls row). It swallows pointerdown/pointerup AND only dismisses on
+   click — the whole gesture stays on this element from press to release
+   that way, instead of pointerdown dismissing (and un-rendering the
+   backdrop) while the pointerup/click of the same tap falls through to
+   whatever's really underneath. Dimmed (not transparent) so the Method
+   HUD card's dice pip track behind it reads as backgrounded context
+   instead of visually competing with the popup — it still captures the
+   whole dismiss gesture either way, dimming is purely visual. */
 .approach-die-popup-backdrop {
   position: fixed;
   z-index: 199;
-  background: transparent;
+  background: rgba(5, 8, 14, 0.6);
 }
 
 .approach-die-popup {
@@ -1570,7 +1599,10 @@ body::after {
   padding: 32px 36px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(10, 10, 14, 0.96);
+  /* Fully opaque (was 0.96) — combined with the dimmed backdrop above,
+     this keeps the HUD's dice pip track from reading as "showing through"
+     the roll popup. */
+  background: #0a0a0e;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
   display: flex;
   flex-direction: column;

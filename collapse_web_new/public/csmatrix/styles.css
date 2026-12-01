@@ -1225,6 +1225,27 @@ body.nodes-open, body.nodes-open * {
 .node-panel-inline { touch-action: pan-y; }
 .node-card input[type='range'] { touch-action: pan-x; }
 
+/* ── fill-available-height override (phone widths only) ────────────────────
+   Earlier overrides above pinned main/#matrix/#matrix-canvas-wrap to
+   `flex: 0 0 auto`, so the (square, width-capped) grid only ever used as
+   much height as its width, leaving a large dead band of plain background
+   below the Nodes toggle on tall phone screens. Restore flex-grow so the
+   matrix panel's own border/gradient/glow (defined earlier, non-!important)
+   fills the remaining viewport height instead of leaving it bare; the SVG
+   content itself stays square (centered via preserveAspectRatio) inside
+   that now-taller, visibly framed panel.
+   Scoped to below the desktop cap's breakpoint — at >=900px #matrix becomes
+   a *row* flex container (centering a capped-width panel), so growing
+   #matrix-canvas-wrap there would stretch its width to fill the row instead
+   of its height, defeating that cap. */
+@media (max-width: 899px) {
+  main { flex: 1 1 auto !important; }
+  section#matrix { flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; min-height: 0 !important; height: auto !important; }
+  #matrix-canvas-wrap { flex: 1 1 auto !important; height: auto !important; min-height: 0 !important; }
+  #matrix-svg { width: 100% !important; height: 100% !important; }
+}
+/* end fill-available-height override */
+
 /* Final desktop cap: keep matrix readable and fully scannable */
 @media (min-width: 900px) {
   #matrix {

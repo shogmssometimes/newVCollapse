@@ -57,6 +57,46 @@ function ModifierField({
   );
 }
 
+// Where the Grit/Collapse bar's skull marker sits (1–6) — unlike every
+// other field here this isn't a signed ± modifier, it's an absolute
+// position clamped to the bar's own range, so it gets its own bounded
+// stepper instead of ModifierField's open-ended one.
+function CollapseLimitStepper({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (next: number) => void;
+}) {
+  const safe = Math.max(1, Math.min(6, Math.round(Number.isFinite(value) ? value : 6)));
+  return (
+    <label className="collapse-mod-field">
+      <span>Collapse Limit</span>
+      <div className="collapse-mod-field-row">
+        <button
+          type="button"
+          className="collapse-mod-stepper"
+          aria-label="Decrease Collapse Limit"
+          onClick={() => onChange(Math.max(1, safe - 1))}
+          disabled={safe <= 1}
+        >
+          −
+        </button>
+        <input type="number" inputMode="numeric" step={1} min={1} max={6} value={safe} readOnly />
+        <button
+          type="button"
+          className="collapse-mod-stepper"
+          aria-label="Increase Collapse Limit"
+          onClick={() => onChange(Math.min(6, safe + 1))}
+          disabled={safe >= 6}
+        >
+          +
+        </button>
+      </div>
+    </label>
+  );
+}
+
 // Permanent Collapse Table adjustments (handbook: every lasting Collapse
 // result in one place instead of hand-tweaking a stat and forgetting why).
 // Every field defaults to 0 and is purely additive — the actual floors
@@ -100,6 +140,15 @@ export function CollapseModifiersPanel({
   return (
     <div className="mods collapse-modifiers-panel">
       <h3>Collapse Modifiers</h3>
+      <div className="collapse-mod-subhead">Narrative Death</div>
+      <div className="collapse-mod-grid">
+        <CollapseLimitStepper value={modifiers.collapseLimit} onChange={(v) => set("collapseLimit", v)} />
+      </div>
+      <p className="collapse-mod-hint">
+        Where the skull marker sits on the Grit/Collapse bar — Narrative Death triggers when Collapse reaches this
+        value instead of the bar's end (6).
+      </p>
+
       <div className="collapse-mod-grid">
         <ModifierField label="Max HP" value={modifiers.maxHp} onChange={(v) => set("maxHp", v)} />
         <ModifierField label="Readiness" value={modifiers.readiness} onChange={(v) => set("readiness", v)} />

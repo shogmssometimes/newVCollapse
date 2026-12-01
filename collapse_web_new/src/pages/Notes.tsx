@@ -18,6 +18,27 @@ const createModule = (overrides?: Partial<NoteModule>): NoteModule => ({
   ...overrides,
 });
 
+// Show/hide icon for a note module — plain eye when visible, eye-slash when
+// hidden. Replaces the old 🚫/👁 emoji pair, which read as "blocked/delete"
+// rather than "show/hide".
+function EyeIcon({ crossedOut }: { crossedOut: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="2" />
+      {crossedOut && (
+        <line x1="2" y1="21" x2="22" y2="3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+
 function loadSavedNotes(key: string = NOTES_STORAGE_KEY): NoteModule[] {
   if (typeof window === 'undefined') return [createModule({ title: 'Notes' })];
   try {
@@ -135,7 +156,7 @@ export default function NotesPage({ storageKey = NOTES_STORAGE_KEY }: { storageK
                   aria-label={module.collapsed ? 'Show note' : 'Hide note'}
                   title={module.collapsed ? 'Show note' : 'Hide note'}
                 >
-                  <span style={{ fontSize: '1.3rem' }}>{module.collapsed ? '🚫' : '👁'}</span>
+                  <EyeIcon crossedOut={module.collapsed} />
                 </button>
                 <input
                   value={module.title}

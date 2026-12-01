@@ -80,7 +80,7 @@ export function RestWidget({
       const created = pushNotification(
         "full-rest",
         "Full Rest",
-        "Roll 1d6 and set Grit on the bar. Accept to restore HP to full, refill all Engram charges, refill all Ganbare! Charges, and reset Method dice.",
+        "Return all dice to your pool and refill each Engram stack to its copies. Roll 1d6 and set Grit on the bar. Accept to restore HP to full and refill all Ganbare! Charges.",
         { setHpToMax: true, restoreOverload: true, fullEngramRestore: true }
       );
       if (created) setFullRestPending(true);

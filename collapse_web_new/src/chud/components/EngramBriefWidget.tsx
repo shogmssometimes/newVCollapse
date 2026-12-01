@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { engramCatalogById } from "../../data/handbook/engramCatalog";
 import { addEngramCharge, spendAllEngramCharges, type EngramManagerState } from "../../utils/engramState";
 import { STANDARD_LONG_PRESS_MS } from "../../utils/gestureConstants";
 import { lockScroll, unlockScroll } from "../../utils/scrollLock";
-import { addSetRollRow } from "../../utils/chudVanillaBridge";
 
 // Movement past this, before a long-press is decided, cancels an in-flight
 // hold timer — a scroll/drag that happens to start on this widget
@@ -12,8 +11,7 @@ const MOVE_CANCEL_PX = 10;
 
 type ActivatePopup =
   | { kind: "staged"; name: string; charges: number }
-  | { kind: "effect"; name: string; text: string }
-  | { kind: "played"; name: string; text: string };
+  | { kind: "effect"; name: string; text: string };
 
 // Engram queue widget — mirrors GearBriefWidget's layout. Gestures: the
 // dedicated tap-to-cycle zone on the right advances through every
@@ -38,10 +36,10 @@ export function EngramBriefWidget({
   storageKey: string;
   /** Stages a roll-type Engram's charge count as the shared standby chip in every Method roll popup. Omitted on the Engram Manager's equip-screen preview, where there's no roller to stage into. */
   onStageForRoller?: (id: string, name: string, charges: number) => void;
-  /** No Dice Mode (C2): there's no roller to stage into, so both the
-   * long-press gesture and the visible "Play ×N" button spend an
-   * Engram's charges immediately and show a toast instead of staging a
-   * roll. Swipe-to-cycle and tap-to-charge are unchanged. */
+  /** No Dice Mode (C2): the widget becomes a read-only reference carousel
+   * (name, effect, LVL, copies) — Engrams are physical stacks now, so
+   * there's nothing left in-app to build/spend/stage. Only the cycle
+   * zone still works. */
   noDiceMode?: boolean;
 }) {
   const [idx, setIdx] = useState(0);
@@ -53,16 +51,6 @@ export function EngramBriefWidget({
   const holdInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const isHolding = useRef(false);
   const holdFired = useRef(false);
-
-  // No Dice Mode "Engram Played" toast auto-dismisses after ~3.5s — unlike
-  // the staged/effect popups (which the player explicitly taps to close
-  // before continuing), it previously stayed up and could cover the new
-  // Set Rolls row that playEngram() just opened under it.
-  useEffect(() => {
-    if (popup?.kind !== "played") return;
-    const t = setTimeout(() => setPopup(null), 3500);
-    return () => clearTimeout(t);
-  }, [popup]);
 
   // Show every equipped Engram (copies > 0), regardless of current charge
   // count — a depleted Engram still needs to appear in the cycle, it just
@@ -103,10 +91,7 @@ export function EngramBriefWidget({
     holdTimer.current = setTimeout(() => {
       holdFired.current = true;
       cancelHold();
-      // No Dice Mode: long-press also spends charges immediately (same as
-      // the visible "Play ×N" button) instead of staging a roll — there's
-      // no roller to stage into here.
-      if (noDiceMode) playEngram(); else activate();
+      activate();
     }, STANDARD_LONG_PRESS_MS);
   };
 
@@ -120,34 +105,6 @@ export function EngramBriefWidget({
       setPopup({ kind: "staged", name: entry.name, charges: spent });
     } else {
       setPopup({ kind: "effect", name: entry.name, text: def?.effect ?? "" });
-    }
-  };
-
-  // No Dice Mode (C2): there's no roller to stage into, so "Play" spends
-  // charges immediately. The toast names the dice the player now rolls by
-  // hand ("xd4" in the handbook note scales with charges spent; a fixed
-  // note like "Roll 1d10" doesn't). Engrams with no dice notation at all
-  // just show their effect text, same as the Dice Mode long-press popup.
-  // Engrams whose note contains "; Set" (Distract, Stun, Shield, Fortify,
-  // etc.) also open a pre-filled, value-editable Set Rolls row.
-  const playEngram = () => {
-    if (!entry || entry.charges <= 0) return;
-    const def = engramCatalogById[entry.id];
-    const spent = spendAllEngramCharges(storageKey, entry.id);
-    if (spent <= 0) return;
-    const note = def?.note ?? "";
-    const diceMatch = note.match(/Roll\s+(x|\d+)\s*d\s*(\d+)/i);
-    const diceText = diceMatch
-      ? diceMatch[1].toLowerCase() === "x"
-        ? `${spent}d${diceMatch[2]}`
-        : `${diceMatch[1]}d${diceMatch[2]}`
-      : null;
-    const toastText = diceText
-      ? `${entry.name} ×${spent} played — roll ${diceText}.`
-      : `${entry.name} ×${spent} played — ${def?.effect ?? ""}`;
-    setPopup({ kind: "played", name: entry.name, text: toastText });
-    if (note.includes("; Set")) {
-      addSetRollRow(0, { name: entry.name, effect: def?.effect ?? "", openValueEntry: true });
     }
   };
 
@@ -202,6 +159,134 @@ export function EngramBriefWidget({
         >
           no engrams
         </span>
+      </div>
+    );
+  }
+
+  // No Dice Mode (C2): Engrams are physical stacks now — the widget is a
+  // read-only reference carousel (name, effect, LVL, copies owned/max),
+  // not a charge tracker. No tap-to-build, no hold-to-spend, no "×N
+  // charged / Play" states; only the cycle zone on the right still works.
+  if (noDiceMode) {
+    const def = entry ? engramCatalogById[entry.id] : null;
+    return (
+      <div
+        style={{
+          flex: '7 1 0',
+          background: 'rgba(8,13,23,0.92)',
+          border: '1px solid rgba(255,255,255,0.1)',
+          borderRadius: 8,
+          display: 'flex',
+          flexDirection: 'row',
+          minWidth: 0,
+        }}
+      >
+        <div
+          style={{
+            flex: 1,
+            padding: '8px 10px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            minWidth: 0,
+          }}
+        >
+          <span
+            style={{
+              fontSize: '0.8rem',
+              letterSpacing: '0.16em',
+              textTransform: 'uppercase',
+              color: 'var(--muted, #9aa0a6)',
+              textAlign: 'center',
+            }}
+          >
+            Engrams
+          </span>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              justifyContent: 'center',
+              gap: 6,
+              minWidth: 0,
+              overflow: 'hidden',
+            }}
+          >
+            <span
+              style={{
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                textAlign: 'center',
+                color: 'rgba(255,255,255,0.95)',
+              }}
+            >
+              {nameText}
+            </span>
+            {def != null && (
+              <span style={{ fontSize: '0.72rem', color: 'rgba(248,250,252,0.55)', flexShrink: 0 }}>
+                LVL {def.level}
+              </span>
+            )}
+            {entry && (
+              <span
+                style={{
+                  fontSize: '0.75rem',
+                  color: 'var(--accent, #0ff6ff)',
+                  fontVariantNumeric: 'tabular-nums',
+                  flexShrink: 0,
+                }}
+              >
+                ×{entry.copies}
+              </span>
+            )}
+          </div>
+          {def?.effect && (
+            <span
+              style={{
+                fontSize: '0.68rem',
+                color: 'rgba(248,250,252,0.55)',
+                textAlign: 'center',
+                overflow: 'hidden',
+                display: '-webkit-box',
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: 'vertical',
+              }}
+              title={def.effect}
+            >
+              {def.effect}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => next()}
+          aria-label={`Next Engram (${safeIdx + 1} of ${activeCount})`}
+          style={{
+            flexShrink: 0,
+            width: 34,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 2,
+            background: 'rgba(255,255,255,0.03)',
+            border: 'none',
+            borderLeft: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: '0 7px 7px 0',
+            color: 'rgba(255,255,255,0.55)',
+            cursor: 'pointer',
+            touchAction: 'manipulation',
+            padding: 0,
+          }}
+        >
+          <span style={{ fontSize: '1.05rem', lineHeight: 1 }} aria-hidden="true">›</span>
+          <span style={{ fontSize: '0.62rem', fontVariantNumeric: 'tabular-nums', opacity: 0.8 }}>
+            {safeIdx + 1}/{activeCount}
+          </span>
+        </button>
       </div>
     );
   }
@@ -338,29 +423,6 @@ export function EngramBriefWidget({
           </span>
         )}
       </div>
-      {noDiceMode && entry && entry.charges > 0 && (
-        <button
-          type="button"
-          onPointerDown={e => e.stopPropagation()}
-          onPointerUp={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); playEngram(); }}
-          style={{
-            marginTop: 2,
-            padding: '4px 8px',
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            letterSpacing: '0.04em',
-            textTransform: 'uppercase',
-            color: '#04161a',
-            background: 'var(--accent, #0ff6ff)',
-            border: 'none',
-            borderRadius: 6,
-            cursor: 'pointer',
-          }}
-        >
-          Play ×{entry.charges}
-        </button>
-      )}
       </div>
       {/* Dedicated cycle zone — a plain tap always just advances to the
           next equipped Engram, visually set apart from the charge/use body
@@ -430,25 +492,23 @@ export function EngramBriefWidget({
                 marginBottom: 8,
               }}
             >
-              {popup.kind === "played" ? "Engram Played" : "Engrams Charged to Roll"}
+              Engrams Charged to Roll
             </div>
-            {popup.kind !== "played" && (
-              <div
-                style={{
-                  fontSize: '0.8rem',
-                  color: 'rgba(248,250,252,0.85)',
-                  marginBottom: popup.kind === "staged" ? 8 : 0,
-                }}
-              >
-                {popup.name}
-              </div>
-            )}
+            <div
+              style={{
+                fontSize: '0.8rem',
+                color: 'rgba(248,250,252,0.85)',
+                marginBottom: popup.kind === "staged" ? 8 : 0,
+              }}
+            >
+              {popup.name}
+            </div>
             {popup.kind === "staged" ? (
               <div style={{ fontSize: '0.78rem', color: 'rgba(248,250,252,0.6)' }}>
                 Staged × {popup.charges} — tap the standby chip in any Method's roll popup to roll it in.
               </div>
             ) : (
-              <div style={{ fontSize: '0.78rem', color: 'rgba(248,250,252,0.6)', fontStyle: popup.kind === "effect" ? 'italic' : 'normal' }}>
+              <div style={{ fontSize: '0.78rem', color: 'rgba(248,250,252,0.6)', fontStyle: 'italic' }}>
                 {popup.text}
               </div>
             )}

@@ -6,7 +6,7 @@ import { rollFlatDice, computeFumbleWounds, useSkillReroll } from "../../domain/
 import { addSetRollRow, readGlobalMeters, spendGrit } from "../../utils/chudVanillaBridge"
 import { pushNotification, removeNotification, hasPendingNotification } from "../../domain/notifications"
 import { STAT_AND_METHOD_MAX } from "../../domain/coreApproachMap"
-import { STANDARD_LONG_PRESS_MS } from "../../utils/gestureConstants"
+import { STANDARD_LONG_PRESS_MS, DOUBLE_TAP_GUARD_MS } from "../../utils/gestureConstants"
 import { lockScroll, unlockScroll } from "../../utils/scrollLock"
 import {
   currentChudSlot,
@@ -182,12 +182,13 @@ export function ApproachDie({
   /** Permanent Collapse Table modifier applied only once a Total is sent
    * to Margin (Attack or Defense) — not part of the initial Total line. */
   totalAttackDefenseModifier?: number
-  /** No Dice Mode: the app is just the character sheet — no roll popup.
-   * Tapping the name box does nothing; tapping a pip directly toggles it
-   * spent/unspent instead (see onToggleOverloadPip). */
+  /** No Dice Mode: dice are tracked physically at the table — the app
+   * just prints the Method's current max (base rating + Wardrobe bonus)
+   * as a reference; the roll popup never opens. */
   noDiceMode?: boolean
-  /** No Dice Mode only: tapping a pip reports its origin and whether it
-   * was spent (so the parent flips exactly 1 die the other way). */
+  /** Flips one die the other way: used by the Dice Mode "Ignore Overload"
+   * Grit spend to refund an already-resolved Overloaded die (not reached
+   * in No Dice Mode, where there's no pip UI left to call this from). */
   onToggleOverloadPip?: (origin: "base" | "wardrobe", wasSpent: boolean) => void
   /** Inference stat (Dice Mode only) — gates the Use Skill button (shown
    * when >= 1) and is its silent per-roll reroll cap. */
@@ -862,8 +863,17 @@ export function ApproachDie({
     }
     setGritRerollUsed(true)
   }
+  // Guards against a single physical double-tap on Hidden/Reckless firing
+  // its onClick twice in quick succession (a known mobile quirk) and
+  // silently spending 2 Grit for 2 duplicate Set Rolls rows instead of 1 —
+  // any second trigger within DOUBLE_TAP_GUARD_MS of the last one is
+  // treated as a repeat of the same tap, not a second deliberate press.
+  const lastStatusTapRef = useRef(0)
   const gritAddStatus = (status: "Hidden" | "Reckless") => {
     if (noDiceMode || grit <= 0) return
+    const now = Date.now()
+    if (now - lastStatusTapRef.current < DOUBLE_TAP_GUARD_MS) return
+    lastStatusTapRef.current = now
     if (!spendGrit(1)) return
     setGrit((g) => Math.max(0, g - 1))
     // On the Margin screen, marginBase (not displayTotal) is the current
@@ -1152,9 +1162,7 @@ export function ApproachDie({
   const isDepleted = poolMax <= 0 && trackMax + displayWardrobeBonus > 0
   const totalSlots = STAT_AND_METHOD_MAX
 
-  const rollHint = noDiceMode
-    ? "Tap a pip to Overload it"
-    : poolMax <= 0
+  const rollHint = poolMax <= 0
     ? "No dice"
     : errorFlash
     ? "No more dice"
@@ -1229,8 +1237,12 @@ export function ApproachDie({
     >
       <button
         type="button"
-        className="method-row-roll"
-        aria-label={`${label}, ${available} of ${baseRating} base dice available${displayWardrobeBonus > 0 ? `, plus ${displayWardrobeAvail} of ${displayWardrobeBonus} from Wardrobe` : ""}. ${rollHint}.`}
+        className={`method-row-roll${noDiceMode ? " method-row-roll-static" : ""}`}
+        aria-label={
+          noDiceMode
+            ? `${label}: ${baseRating} dice${wardrobeBonus > 0 ? `, plus ${wardrobeBonus} from Wardrobe` : ""}. Physical dice — track this Method's pool at the table.`
+            : `${label}, ${available} of ${baseRating} base dice available${displayWardrobeBonus > 0 ? `, plus ${displayWardrobeAvail} of ${displayWardrobeBonus} from Wardrobe` : ""}. ${rollHint}.`
+        }
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -1252,9 +1264,21 @@ export function ApproachDie({
             ({methodDiceModifier > 0 ? "+" : "−"}{Math.abs(methodDiceModifier)})
           </span>
         )}
+        {/* No Dice Mode: dice are physical now — the app just prints the
+            Method's current max (base rating, plus any Wardrobe bonus in
+            gold) as a reference, same as a printed character sheet. No
+            pip track, no tap-to-Overload, no "Charges Spent" overlay —
+            there's nothing in-app left to spend or restore. */}
+        {noDiceMode && (
+          <span className="method-row-static-value">
+            {baseRating}
+            {wardrobeBonus > 0 && <span className="method-row-wardrobe-bonus">+{wardrobeBonus}</span>}
+          </span>
+        )}
       </button>
 
-      {/* The track is a CSS Grid with one equal-width (1fr) column per
+      {!noDiceMode && (
+        /* The track is a CSS Grid with one equal-width (1fr) column per
           slot, rather than a flex row — every pip gets an explicit
           gridColumn (its slot number), so the 6 columns always line up
           at the exact same x-position across every Method row (Force's
@@ -1263,14 +1287,14 @@ export function ApproachDie({
           "Charges Spent" overlay also gets an explicit column span
           (1 to trackMax) so it only covers the Method's own circles,
           painting over them (same grid area, later in DOM order) rather
-          than needing position:absolute. */}
-      <div
-        className="method-row-track"
-        role="group"
-        aria-label={`${label} dice track`}
-        style={{ ["--method-track-columns" as string]: totalSlots }}
-      >
-        {/* Base and Wardrobe dice are two separate pools mechanically
+          than needing position:absolute. */
+        <div
+          className="method-row-track"
+          role="group"
+          aria-label={`${label} dice track`}
+          style={{ ["--method-track-columns" as string]: totalSlots }}
+        >
+          {/* Base and Wardrobe dice are two separate pools mechanically
             (different caps, spent/tracked independently), but a user
             rolling doesn't care where a die came from when deciding
             "do I have any left" — so visually they're one combined
@@ -1285,44 +1309,33 @@ export function ApproachDie({
             slot number can shift as dice are spent/restored — unlike
             the locked pips below, these aren't meant to be a stable
             per-slot identity. */}
-        {[
-          ...Array.from({ length: trackCurrent }, (_, index) => ({ key: `base-avail-${index}`, origin: "base" as const, spent: false })),
-          ...Array.from({ length: wardrobeTrackCurrent }, (_, index) => ({ key: `wardrobe-avail-${index}`, origin: "wardrobe" as const, spent: false })),
-          ...Array.from({ length: trackMax - trackCurrent }, (_, index) => ({ key: `base-spent-${index}`, origin: "base" as const, spent: true })),
-          ...Array.from({ length: displayWardrobeBonus - wardrobeTrackCurrent }, (_, index) => ({ key: `wardrobe-spent-${index}`, origin: "wardrobe" as const, spent: true })),
-        ].map((pip, index) => {
-          const slot = index + 1
-          const isWardrobe = pip.origin === "wardrobe"
-          const isAvailable = !pip.spent
-          const isPreview = armed && isAvailable
-          // Only an available pip is tappable in No Dice Mode — spending
-          // it. A spent pip no longer restores on tap (see
-          // toggleOverloadApproachPip in Chud.tsx): only Full Rest or a
-          // friend's Ganbare! bring it back, so it gets no button
-          // affordance/role here, just the stopPropagation below so a tap
-          // on it still doesn't fall through to the row's own
-          // hold-then-swipe-to-roll gesture.
-          const noDiceTappable = noDiceMode && isAvailable
-          return (
-            <span
-              key={pip.key}
-              className={`method-die-pip${isWardrobe ? " wardrobe" : ""}${isAvailable ? " available" : " spent"}${isPreview ? " drag-preview" : ""}${noDiceTappable ? " no-dice-tappable" : ""}`}
-              style={{ gridColumn: slot, WebkitUserSelect: noDiceMode ? "none" : undefined, WebkitTouchCallout: noDiceMode ? "none" : undefined }}
-              title={
-                isWardrobe
-                  ? `Wardrobe bonus die${wardrobeItems.length ? ` (${wardrobeItems.join(", ")})` : ""}. Always rolled; ${pip.spent ? "spent (Overloaded away)." : "Overload-spendable, same as a base die."}`
-                  : undefined
-              }
-              aria-hidden={isWardrobe ? undefined : "true"}
-              role={noDiceTappable ? "button" : undefined}
-              onPointerDown={noDiceMode ? (event) => event.stopPropagation() : undefined}
-              onClick={noDiceTappable ? () => onToggleOverloadPip?.(pip.origin, pip.spent) : undefined}
-            >
-              {slot}
-            </span>
-          )
-        })}
-        {/* When both pools are fully depleted (every die — base and
+          {[
+            ...Array.from({ length: trackCurrent }, (_, index) => ({ key: `base-avail-${index}`, origin: "base" as const, spent: false })),
+            ...Array.from({ length: wardrobeTrackCurrent }, (_, index) => ({ key: `wardrobe-avail-${index}`, origin: "wardrobe" as const, spent: false })),
+            ...Array.from({ length: trackMax - trackCurrent }, (_, index) => ({ key: `base-spent-${index}`, origin: "base" as const, spent: true })),
+            ...Array.from({ length: displayWardrobeBonus - wardrobeTrackCurrent }, (_, index) => ({ key: `wardrobe-spent-${index}`, origin: "wardrobe" as const, spent: true })),
+          ].map((pip, index) => {
+            const slot = index + 1
+            const isWardrobe = pip.origin === "wardrobe"
+            const isAvailable = !pip.spent
+            const isPreview = armed && isAvailable
+            return (
+              <span
+                key={pip.key}
+                className={`method-die-pip${isWardrobe ? " wardrobe" : ""}${isAvailable ? " available" : " spent"}${isPreview ? " drag-preview" : ""}`}
+                style={{ gridColumn: slot }}
+                title={
+                  isWardrobe
+                    ? `Wardrobe bonus die${wardrobeItems.length ? ` (${wardrobeItems.join(", ")})` : ""}. Always rolled; ${pip.spent ? "spent (Overloaded away)." : "Overload-spendable, same as a base die."}`
+                    : undefined
+                }
+                aria-hidden={isWardrobe ? undefined : "true"}
+              >
+                {slot}
+              </span>
+            )
+          })}
+          {/* When both pools are fully depleted (every die — base and
             Wardrobe — Overloaded away), cover the whole track with a
             plain banner instead of per-pip "spent" circles. A
             partial-width banner reads as broken (locked pips dangling
@@ -1330,29 +1343,30 @@ export function ApproachDie({
             is spent". If only one pool is depleted, its own pips just
             turn red individually instead — the other pool's dice are
             still usable, so the banner would incorrectly hide them. */}
-        {isDepleted && (
-          <div
-            className="method-row-track-overlay"
-            style={{ gridColumn: `1 / span ${totalSlots}` }}
-            aria-hidden="true"
-          >
-            Charges Spent
-          </div>
-        )}
-        {/* Remaining slots up to the sheet's 1-6 ceiling that neither the
+          {isDepleted && (
+            <div
+              className="method-row-track-overlay"
+              style={{ gridColumn: `1 / span ${totalSlots}` }}
+              aria-hidden="true"
+            >
+              Charges Spent
+            </div>
+          )}
+          {/* Remaining slots up to the sheet's 1-6 ceiling that neither the
             Method's own rating nor Wardrobe have reached yet — hollow,
             dashed potential the Method hasn't grown into. */}
-        {Array.from({ length: Math.max(0, STAT_AND_METHOD_MAX - trackMax - displayWardrobeBonus) }, (_, index) => (
-          <span
-            key={`locked-${index}`}
-            className="method-die-pip locked"
-            style={{ gridColumn: trackMax + displayWardrobeBonus + index + 1 }}
-            aria-hidden="true"
-          >
-            {trackMax + displayWardrobeBonus + index + 1}
-          </span>
-        ))}
-      </div>
+          {Array.from({ length: Math.max(0, STAT_AND_METHOD_MAX - trackMax - displayWardrobeBonus) }, (_, index) => (
+            <span
+              key={`locked-${index}`}
+              className="method-die-pip locked"
+              style={{ gridColumn: trackMax + displayWardrobeBonus + index + 1 }}
+              aria-hidden="true"
+            >
+              {trackMax + displayWardrobeBonus + index + 1}
+            </span>
+          ))}
+        </div>
+      )}
 
       {(rolling || result) && popupVisible && createPortal(
         <>

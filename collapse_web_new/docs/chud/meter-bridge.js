@@ -87,6 +87,22 @@ let brokenScreenRef = null
 
 const clamp = (n) => Math.max(0, Math.min(MAX_VALUE, n))
 
+// Where the Grit/Collapse bar's skull marker sits (1-6) — Narrative Death
+// triggers when Collapse reaches this value instead of the bar's hardcoded
+// max (Chud.tsx/chudVanillaBridge.ts's CollapseModifiers.collapseLimit is
+// the React-side mirror of this same chud.state.v1 field; set in the AAG
+// Collapse Modifiers section). Defaults to MAX_VALUE (the end of the bar)
+// when unset/invalid, matching the old always-6 behavior.
+function readCollapseLimit() {
+  try {
+    const raw = localStorage.getItem(CHUD_STATE_KEY)
+    if (!raw) return MAX_VALUE
+    const parsed = JSON.parse(raw)
+    const n = parsed?.collapseModifiers?.collapseLimit
+    return typeof n === 'number' && n >= 1 && n <= MAX_VALUE ? Math.round(n) : MAX_VALUE
+  } catch { return MAX_VALUE }
+}
+
 function readGraphState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -112,11 +128,13 @@ function readMeters() {
 }
 
 function writeMeters(nextMeters) {
+  let json = null
   try {
     const graph = readGraphState() || { nodes: [], edges: [], meta: {} }
     graph.meta = graph.meta || {}
     graph.meta.globalMeters = { ...(graph.meta.globalMeters || {}), ...nextMeters }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(graph))
+    json = JSON.stringify(graph)
+    localStorage.setItem(STORAGE_KEY, json)
   } catch (err) {
     console.warn('chud-meters: failed to persist meters', err)
   }
@@ -124,6 +142,17 @@ function writeMeters(nextMeters) {
   // broken-screen overlay directly (cross-window copies still pick this up
   // via the real storage event handled in initMeters).
   brokenScreenRef?.update()
+  // Also dispatch a synthetic 'storage' event (same pattern used for the
+  // notifications queue below) so the React Grit Menu — which only
+  // refreshes its local Grit snapshot on 'storage' — picks up a bar tap
+  // immediately instead of showing a stale value until the roll popup is
+  // reopened. Real cross-tab storage events never fire for same-window
+  // writes, so without this the Grit Menu drifts out of sync with the bar
+  // whenever both are visible in the same tab (e.g. the bar behind the
+  // popup's backdrop).
+  if (json !== null) {
+    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY, newValue: json, storageArea: localStorage }))
+  }
 }
 
 // ── Shared notifications queue (mirrors src/domain/notifications.ts) ──────
@@ -193,6 +222,7 @@ function createStyles() {
     .gcm-track { position: relative; height: 28px; margin: 0 12px 12px; border-radius: 8px; background: rgba(6,10,18,0.7); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); cursor: pointer; }
     .gcm-fill-grit { position: absolute; top: 0; left: 0; height: 100%; background: linear-gradient(90deg, #a07a10, #f2d06b); border-radius: 8px 0 0 8px; transition: width 180ms ease, opacity 180ms ease, box-shadow 300ms ease; box-shadow: 2px 0 12px rgba(242,208,107,0.3); }
     .gcm-fill-collapse { position: absolute; top: 0; right: 0; height: 100%; background: linear-gradient(270deg, #9b1b4a, #ff6b9a); border-radius: 0 8px 8px 0; transition: width 180ms ease, box-shadow 300ms ease; box-shadow: -2px 0 12px rgba(255,107,154,0.3); }
+    .gcm-skull { position: absolute; top: 50%; z-index: 2; transform: translate(-50%, -50%); font-size: 13px; line-height: 1; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.85)); }
     .gcm-tap { position: absolute; top: 0; height: 100%; width: 50%; z-index: 1; cursor: pointer; }
     .gcm-tap-left { left: 0; }
     .gcm-tap-right { right: 0; }
@@ -313,13 +343,10 @@ function createStyles() {
     .chud-status-rolls { margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
     .status-roll-header { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
     .status-roll-header-top { display: flex; gap: 6px; }
-    .status-roll-header-bottom { display: flex; gap: 6px; }
     .status-roll-header span { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(248,250,252,0.4); font-weight: 600; }
     .status-roll-header span.col-dir { flex: 13 1 0; text-align: center; }
     .status-roll-header span.col-name { flex: 26 1 0; }
-    .status-roll-header span.col-effect { flex: 1 1 0; }
     .status-roll-header span.col-value { flex: 22 1 0; text-align: center; }
-    .status-roll-header span.col-clear { flex: 0 0 56px; text-align: center; }
     .status-roll-rows { display: flex; flex-direction: column; gap: 6px; }
     .status-roll-row { display: flex; flex-direction: column; gap: 4px; position: relative; }
     /* Marks a freshly-sent roll as "new" until the player names it, instead
@@ -338,7 +365,7 @@ function createStyles() {
     .status-roll-suggestion { padding: 8px 10px; font-size: 11px; color: #e9f0ff; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); }
     .status-roll-suggestion:last-child { border-bottom: none; }
     .status-roll-suggestion:hover { background: rgba(61,232,192,0.16); }
-    .status-roll-effect { flex: 1 1 0; min-width: 0; box-sizing: border-box; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 7px 8px; font-size: 16px; color: rgba(248,250,252,0.8); outline: none; line-height: 1.25; }
+    .status-roll-effect { flex: 1 1 0; min-width: 0; box-sizing: border-box; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 7px 8px; font-size: 16px; font-family: inherit; color: rgba(248,250,252,0.8); outline: none; line-height: 1.25; min-height: 2.6em; resize: none; overflow: hidden; }
     .status-roll-effect[data-readonly="1"] { color: rgba(248,250,252,0.55); font-style: italic; }
     .status-roll-effect:focus { border-color: rgba(61,232,192,0.3); }
     .status-roll-value-wrap { flex: 22 1 0; display: flex; align-items: center; justify-content: center; gap: 4px; position: relative; }
@@ -561,12 +588,18 @@ function buildGritCollapseMeter(getMeters, setMeters) {
   gritFill.className = 'gcm-fill-grit'
   const collapseFill = document.createElement('div')
   collapseFill.className = 'gcm-fill-collapse'
+  const skull = document.createElement('div')
+  skull.className = 'gcm-skull'
+  skull.textContent = '💀'
+  skull.setAttribute('aria-hidden', 'true')
+  skull.title = 'Narrative Death threshold'
   const tapLeft = document.createElement('div')
   tapLeft.className = 'gcm-tap gcm-tap-left'
   const tapRight = document.createElement('div')
   tapRight.className = 'gcm-tap gcm-tap-right'
   track.appendChild(gritFill)
   track.appendChild(collapseFill)
+  track.appendChild(skull)
   track.appendChild(tapLeft)
   track.appendChild(tapRight)
   container.appendChild(track)
@@ -580,8 +613,14 @@ function buildGritCollapseMeter(getMeters, setMeters) {
     collapseFill.style.width = `${(collapse / MAX_VALUE) * 100}%`
     gritVal.textContent = grit
     collapseVal.textContent = collapse
+    // Collapse fills from the track's right edge growing leftward, so the
+    // skull's left-edge offset is the complement of the limit's own
+    // right-edge offset — this is where the leftmost edge of the Collapse
+    // fill sits once Collapse reaches the limit.
+    const limit = readCollapseLimit()
+    skull.style.left = `${(1 - limit / MAX_VALUE) * 100}%`
     container.dataset.gritSeverity = grit === 0 ? 'zero' : grit === 1 ? 'low' : 'ok'
-    container.dataset.collapseSeverity = collapse >= 6 ? 'critical' : collapse >= 5 ? 'high' : collapse >= 4 ? 'elevated' : 'ok'
+    container.dataset.collapseSeverity = collapse >= limit ? 'critical' : collapse >= limit - 1 ? 'high' : collapse >= limit - 2 ? 'elevated' : 'ok'
     // Grit is locked out (tap/hold ignored) while its own "grit reached 0"
     // notification is unresolved — mirrors the HP panel's full-screen lock
     // while an hp-zero notification is pending.
@@ -693,6 +732,14 @@ function writeStatusRolls(next) {
     const json = JSON.stringify({ rows: next })
     localStorage.setItem(STATUS_ROLLS_KEY, json)
   } catch {}
+}
+
+// Grows the Effect textarea to fit its content instead of clipping at a
+// fixed row count — called on creation and whenever its value changes
+// (typed or set programmatically from a catalog match/suggestion).
+function autoGrowStatusRollEffect(textarea) {
+  textarea.style.height = 'auto'
+  textarea.style.height = `${textarea.scrollHeight}px`
 }
 
 function buildStatusRollsPanel() {
@@ -856,7 +903,10 @@ function buildStatusRollsPanel() {
 
   const header = document.createElement('div')
   header.className = 'status-roll-header'
-  header.innerHTML = '<div class="status-roll-header-top"><span class="col-dir">Dir</span><span class="col-name">Name</span><span class="col-value">Set Roll</span></div><div class="status-roll-header-bottom"><span class="col-effect">Effect</span><span class="col-clear">Clear</span></div>'
+  // Single row (was two: DIR/NAME/SET ROLL on top, EFFECT/CLEAR below) —
+  // the body's Effect box and Clear button are self-explanatory without
+  // their own header labels, so only the top row's 3 columns need one.
+  header.innerHTML = '<div class="status-roll-header-top"><span class="col-dir">Dir</span><span class="col-name">Name</span><span class="col-value">Set Roll</span></div>'
   container.appendChild(header)
 
   const rowsWrap = document.createElement('div')
@@ -1239,7 +1289,7 @@ function buildStatusRollsPanel() {
       const nameInput = document.createElement('input')
       nameInput.type = 'text'
       nameInput.className = 'status-roll-name-input'
-      nameInput.placeholder = 'Type effect name...'
+      nameInput.placeholder = 'Effect…'
       nameInput.value = row.name
       nameInput.autocomplete = 'off'
       nameInput.setAttribute('data-touch-blocker-ignore', '')
@@ -1267,6 +1317,7 @@ function buildStatusRollsPanel() {
             effectInput.value = item.effect
             effectInput.readOnly = true
             effectInput.dataset.readonly = '1'
+            autoGrowStatusRollEffect(effectInput)
             suggestionsEl.style.display = 'none'
             syncNewGlow()
             persist()
@@ -1278,7 +1329,7 @@ function buildStatusRollsPanel() {
 
       const effectInput = document.createElement('textarea')
       effectInput.className = 'status-roll-effect'
-      effectInput.rows = 2
+      effectInput.rows = 1
       effectInput.setAttribute('data-touch-blocker-ignore', '')
       const exact = byName.get(normalizeName(row.name))
       if (exact) {
@@ -1291,6 +1342,9 @@ function buildStatusRollsPanel() {
         effectInput.readOnly = false
         effectInput.dataset.readonly = '0'
       }
+      // Deferred so the textarea has its real rendered width/font before
+      // measuring scrollHeight.
+      setTimeout(() => autoGrowStatusRollEffect(effectInput), 0)
 
       nameInput.addEventListener('input', () => {
         row.name = nameInput.value
@@ -1309,6 +1363,7 @@ function buildStatusRollsPanel() {
           effectInput.readOnly = false
           effectInput.dataset.readonly = '0'
         }
+        autoGrowStatusRollEffect(effectInput)
         renderSuggestions()
         persist()
       })
@@ -1324,6 +1379,7 @@ function buildStatusRollsPanel() {
             effectInput.value = first.effect
             effectInput.readOnly = true
             effectInput.dataset.readonly = '1'
+            autoGrowStatusRollEffect(effectInput)
             suggestionsEl.style.display = 'none'
             syncNewGlow()
             persist()
@@ -1339,6 +1395,7 @@ function buildStatusRollsPanel() {
       effectInput.addEventListener('input', () => {
         if (effectInput.readOnly) return
         row.effect = effectInput.value
+        autoGrowStatusRollEffect(effectInput)
         persist()
       })
 
@@ -1609,7 +1666,7 @@ function buildBrokenScreenOverlay(getMeters) {
   let active = false
   const update = () => {
     const collapse = clamp(getMeters().collapse ?? 0)
-    const next = collapse >= 6
+    const next = collapse >= readCollapseLimit()
     if (next === active) return
     active = next
     overlay.classList.toggle('active', active)
@@ -1661,6 +1718,9 @@ function mountMeters() {
     // Resolving the "grit reached 0" notification from the outer app's
     // header bell (a different window) needs to unlock the Grit control here.
     if (ev.key === NOTIFICATIONS_KEY) gcm.update()
+    // The Collapse Limit stepper (AAG Modifiers page) can change the skull
+    // marker's position/severity tiers from a different tab/window.
+    if (ev.key === CHUD_STATE_KEY) gcm.update()
   })
 
   return true
@@ -1673,6 +1733,7 @@ function initMeters() {
   brokenScreen.update()
   window.addEventListener('storage', (ev) => {
     if (ev.key === STORAGE_KEY) brokenScreen.update()
+    if (ev.key === CHUD_STATE_KEY) brokenScreen.update()
   })
   const tryMount = () => {
     if (mountMeters()) return true

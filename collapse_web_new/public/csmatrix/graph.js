@@ -98,7 +98,11 @@ class CSGraph {
       // If autoMax is enabled, use a much smaller pad to let the grid fill the viewport;
       // otherwise compute pad scaled proportionally as before
         if (this.autoMax) {
-          this.pad.left = 0; this.pad.right = 0; this.pad.top = 0; this.pad.bottom = 0;
+          // Keep a modest pad even in autoMax mode — zero padding put the ±6
+          // tick labels flush against the viewBox edge (clipped) and placed
+          // the Trust/Distrust/Surveillance/Carte Blanche axis labels at the
+          // same position as those tick labels (overlapping text).
+          this.pad.left = 90; this.pad.right = 90; this.pad.top = 90; this.pad.bottom = 90;
         } else {
           // If autoMax is disabled, compute proportional pad based on the scale and clamp to reasonable bounds
           const padScale = Math.max(1, this.scale);
@@ -144,7 +148,9 @@ class CSGraph {
     // axis labels on all 4 ends
     const axisFs = Math.round(28 * Math.max(1, this.scale));
     const axisFsStr = axisFs.toString();
-    const axisPad = 10;
+    // Anchored to the viewBox edges (not the grid/pad edges) so these sit
+    // outside the ±6 tick ring instead of overlapping the tick numbers.
+    const axisPad = 32;
     const makeAxisLabel = (text, x, y, anchor, baseline) => {
       const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
       t.setAttribute('x', x); t.setAttribute('y', y);
@@ -159,16 +165,12 @@ class CSGraph {
       try { t.classList.add('axis-label'); } catch(e) {}
       this.svg.appendChild(t);
     };
-    const graphLeft   = this.pad.left;
-    const graphRight  = this.viewBox.w - this.pad.right;
-    const graphTop    = this.pad.top;
-    const graphBottom = this.viewBox.h - this.pad.bottom;
     // X-axis: Trust (left) ← → Distrust (right)
-    makeAxisLabel('Trust',       graphLeft  + axisPad, centerY, 'start',  'middle');
-    makeAxisLabel('Distrust',    graphRight - axisPad, centerY, 'end',    'middle');
+    makeAxisLabel('Trust',       axisPad, centerY, 'start',  'middle');
+    makeAxisLabel('Distrust',    this.viewBox.w - axisPad, centerY, 'end',    'middle');
     // Y-axis: Surveillance (top) ↑ ↓ Carte Blanche (bottom)
-    makeAxisLabel('Surveillance',  centerX, graphTop    + axisPad, 'middle', 'hanging');
-    makeAxisLabel('Carte Blanche', centerX, graphBottom - axisPad, 'middle', 'auto');
+    makeAxisLabel('Surveillance',  centerX, axisPad, 'middle', 'hanging');
+    makeAxisLabel('Carte Blanche', centerX, this.viewBox.h - axisPad, 'middle', 'auto');
     // nodes
     this.nodes.forEach(n => {
       const p = this.gridToPixel(n.gx, n.gy);

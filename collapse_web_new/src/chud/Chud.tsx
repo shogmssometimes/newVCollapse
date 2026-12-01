@@ -381,13 +381,13 @@ export default function Chud() {
       const prevHp = hpCounter;
       const nextHp = Math.min(Math.max(prevHp + delta, 0), hpMax);
       const { collapse } = readGlobalMeters();
-      if (queueHpZeroNotificationsIfNeeded(prevHp, nextHp, hasBeenDownedBefore, collapse + 1 >= 6)) {
+      if (queueHpZeroNotificationsIfNeeded(prevHp, nextHp, hasBeenDownedBefore, collapse + 1 >= collapseModifiers.collapseLimit)) {
         setHasBeenDownedBefore(true);
       }
       setHpCounterRaw(nextHp);
       setNotifications(listNotifications());
     },
-    [hpCounter, hpMax, hasBeenDownedBefore]
+    [hpCounter, hpMax, hasBeenDownedBefore, collapseModifiers.collapseLimit]
   );
 
   const resolveNotification = useCallback(
@@ -445,6 +445,16 @@ export default function Chud() {
               : "Roll on the Collapse Table in the handbook.",
             {}
           );
+        }
+        // Full Rest's setHpToMax above already restored HP to full, so a
+        // still-pending "hp-zero" (the "You Have Collapsed" overlay) has
+        // nothing left for the player to accept/cancel — without this it
+        // stayed on screen showing full HP underneath it until the page
+        // reloaded. Dropped silently (no revive/Collapse-Table side
+        // effects) since Full Rest's own effects already covered recovery.
+        if (n.kind === "full-rest") {
+          const pendingHpZero = notifications.find((item) => item.kind === "hp-zero");
+          if (pendingHpZero) removeNotification(pendingHpZero.id);
         }
       } else if (n.kind === "hp-zero") {
         // Cancelling "You Have Collapsed" means this drop to 0 HP is being

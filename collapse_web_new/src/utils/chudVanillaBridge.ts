@@ -131,7 +131,7 @@ export function adjustHpCounter(delta: number, chudStateKey: string): void {
     const next = Math.min(hpMax, Math.max(0, current + delta));
     const hasBeenDownedBefore = parsed.hasBeenDownedBefore === true;
     const { collapse } = readGlobalMeters();
-    const nowDowned = queueHpZeroNotificationsIfNeeded(current, next, hasBeenDownedBefore, collapse + 1 >= METER_MAX);
+    const nowDowned = queueHpZeroNotificationsIfNeeded(current, next, hasBeenDownedBefore, collapse + 1 >= modifiers.collapseLimit);
     const json = JSON.stringify({
       ...parsed,
       hpCounter: next,

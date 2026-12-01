@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { lockScroll, unlockScroll } from "../../utils/scrollLock";
 import { STANDARD_LONG_PRESS_MS } from "../../utils/gestureConstants";
 
@@ -16,6 +16,7 @@ export function StatCard({
   onIncr,
   onDecr,
   modifier = 0,
+  hint,
 }: {
   label: string;
   value: number;
@@ -25,6 +26,11 @@ export function StatCard({
    * "(+N)"/"(−N)" suffix next to the value so the player can see how much
    * of it came from a permanent Collapse result. */
   modifier?: number;
+  /** Visible gesture reminder rendered below the card, matching the
+   * "LONG PRESS: UP · SWIPE RIGHT: RESET" hint under the Quality (damage
+   * die) control next to it — without this, WT was the only card in that
+   * row with no on-screen hint at all, just the aria-label. */
+  hint?: string;
 }) {
   // WT previously had tap raise / long-press lower, then briefly had tap
   // lower / long-press raise — both let a single stray tap change the
@@ -129,36 +135,41 @@ export function StatCard({
     // Anything short of a full swipe down, and a plain tap, does nothing.
   };
 
+  const Wrap = hint ? "div" : Fragment;
+  const wrapProps = hint ? { className: "stat-card-with-hint" } : {};
   return (
-    <div
-      className={`core-card interactive${swipingDown ? " tap-pending-remove" : ""}${commitFlash ? ` tap-flash-${commitFlash}` : ""}`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${label} ${value}. Long-press to increase, swipe down to decrease.`}
-      style={{ touchAction: "manipulation", position: "relative", overflow: "hidden" }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={reset}
-      onPointerCancel={reset}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      {holding && (
-        <span
-          className="rising-progress-fill timed active"
-          style={{ ["--hold-progress-ms" as string]: `${STANDARD_LONG_PRESS_MS}ms` } as CSSProperties}
-          aria-hidden="true"
-        />
-      )}
-      <span className="core-label">{label}</span>
-      <div className="core-controls">
-        <span className="core-value">{value}</span>
-        {modifier !== 0 && (
-          <span className="core-value-modifier">
-            ({modifier > 0 ? "+" : "−"}{Math.abs(modifier)})
-          </span>
+    <Wrap {...wrapProps}>
+      <div
+        className={`core-card interactive${swipingDown ? " tap-pending-remove" : ""}${commitFlash ? ` tap-flash-${commitFlash}` : ""}`}
+        role="button"
+        tabIndex={0}
+        aria-label={`${label} ${value}. Long-press to increase, swipe down to decrease.`}
+        style={{ touchAction: "manipulation", position: "relative", overflow: "hidden" }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={reset}
+        onPointerCancel={reset}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        {holding && (
+          <span
+            className="rising-progress-fill timed active"
+            style={{ ["--hold-progress-ms" as string]: `${STANDARD_LONG_PRESS_MS}ms` } as CSSProperties}
+            aria-hidden="true"
+          />
         )}
+        <span className="core-label">{label}</span>
+        <div className="core-controls">
+          <span className="core-value">{value}</span>
+          {modifier !== 0 && (
+            <span className="core-value-modifier">
+              ({modifier > 0 ? "+" : "−"}{Math.abs(modifier)})
+            </span>
+          )}
+        </div>
       </div>
-    </div>
+      {hint && <span className="stat-card-hint">{hint}</span>}
+    </Wrap>
   );
 }

@@ -248,7 +248,14 @@ export function Page2Panel({
 
       {/* Row 2: WT | Damage die */}
       <div className="row-wt-dmg">
-        <StatCard label="WT" value={wt} onIncr={onWtIncr} onDecr={onWtDecr} modifier={collapseModifiers.wt} />
+        <StatCard
+          label="WT"
+          value={wt}
+          onIncr={onWtIncr}
+          onDecr={onWtDecr}
+          modifier={collapseModifiers.wt}
+          hint="LONG PRESS: UP · SWIPE DOWN: LOWER"
+        />
         <ApproachDieSizeControl
           die={damageDieSize}
           onIncrease={onDamageDieSizeIncrease}

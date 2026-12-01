@@ -9,6 +9,7 @@ import {
 } from "../utils/engramState";
 import { EngramBriefWidget } from "../chud/components/EngramBriefWidget";
 import { STANDARD_LONG_PRESS_MS } from "../utils/gestureConstants";
+import { isNoDiceMode, subscribeNoDiceMode } from "../utils/noDiceMode";
 
 // Player-facing Engram Manager: spell-slot style — equip copies of an
 // Engram (capped by Capacity), one row per Engram, spread however many
@@ -31,6 +32,8 @@ export default function EngramManager({
   chudStateStorageKey: string;
 }) {
   const [state, setState] = useState<EngramManagerState>(() => readEngramState(storageKey));
+  const [noDiceMode, setNoDiceModeState] = useState(() => isNoDiceMode());
+  useEffect(() => subscribeNoDiceMode(() => setNoDiceModeState(isNoDiceMode())), []);
   const [core, setCore] = useState(() => loadState(chudStateStorageKey)?.core ?? ZERO_CORE);
   const [collapseModifiers, setCollapseModifiers] = useState(() =>
     withCollapseModifiers(loadState(chudStateStorageKey)?.collapseModifiers)
@@ -135,7 +138,7 @@ export default function EngramManager({
       </div>
 
       <div className="engram-manager-queue-preview">
-        <EngramBriefWidget state={state} storageKey={storageKey} />
+        <EngramBriefWidget state={state} storageKey={storageKey} noDiceMode={noDiceMode} />
       </div>
 
       <div className="engram-catalog-list">

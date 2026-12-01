@@ -1,0 +1,31 @@
+/* Shared "active modifier" badge styling (Collapse Modifiers, Wardrobe,
+ * etc. — e.g. "(+1)"/"(−1)" next to a stat). Used by components that
+ * render in BOTH the CHUD HUD iframe (its own chud-app.css bundle) and
+ * directly in the main app (e.g. src/pages/Aag.tsx renders StatCard/
+ * HPPanel/Page2Panel outside the iframe) — this file is the single source
+ * of truth so both bundles stay in sync instead of the main app silently
+ * having no styling for these classes at all.
+ */
+
+.hp-max-modifier {
+  font-size: 0.7rem;
+  font-weight: 600;
+  /* Collapse Modifiers contrast against regular white stat text (UX
+     request) so an active modifier never blends in as "just the number".
+     !important because this span is nested inside .stat-label/.chip,
+     whose own "span" descendant-selector color rules (class+element,
+     higher specificity than this single class) would otherwise win and
+     silently repaint it back to the muted grey of the surrounding text. */
+  color: #ff6b6b !important;
+}
+
+.core-value-modifier {
+  font-size: 0.65rem;
+  font-weight: 600;
+  /* !important for the same reason as .hp-max-modifier above — nested
+     inside .chip, whose ".chip span" rule otherwise wins on specificity
+     and silently repaints this back to grey. */
+  color: #ff6b6b !important;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}

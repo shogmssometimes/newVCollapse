@@ -31,7 +31,7 @@
   {"id": "mod-focus", "cost": 2, "name": "Focus", "target": "Target Ally", "extraActions": "Set Roll", "effect": "Received the Focused Status Effect; On rolls, roll twice, take higher", "type": "Common", "notes": ""},
   {"id": "mod-distract", "cost": 2, "name": "Distract", "target": "Target CE", "extraActions": "Set Roll", "effect": "Target Receives the Distracted Status Effect; Cannot purchase/use Reaction Tokens", "type": "Common", "notes": ""},
   {"id": "mod-clear", "cost": 2, "name": "Clear", "target": "Target CE", "extraActions": "", "effect": "Discard target Passive Engram", "type": "Common", "notes": ""},
-  {"id": "mod-nullify", "cost": 2, "name": "Nullify", "target": "Any", "extraActions": "Set Roll", "effect": "Target receives the Nullified Status Effect; Cannot use Mod Engrams", "type": "Common", "notes": ""},
+  {"id": "mod-nullify", "cost": 2, "name": "Nullify", "target": "Any", "extraActions": "Set Roll", "effect": "Target receives the Nullified Status Effect; Cannot use Engrams", "type": "Common", "notes": ""},
   {"id": "mod-zone-heal", "cost": 2, "name": "Zone Heal", "target": "Target Ally", "extraActions": "Roll 1d8", "effect": "Heal 2 Allies by splitting the result", "type": "Common", "notes": ""},
   {"id": "mod-confuse", "cost": 2, "name": "Confuse", "target": "Target CE", "extraActions": "", "effect": "Target receives the Confused Status Effect; Roll twice, take lower", "type": "Common", "notes": ""},
   {"id": "mod-discombobulate", "cost": 2, "name": "Discombobulate", "target": "Target CE", "extraActions": "", "effect": "Target receives the Discombobulated Status Effect; Roll 1d4, on 1, Combat Actions hit a random target", "type": "Common", "notes": ""},

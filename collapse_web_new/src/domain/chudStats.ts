@@ -13,17 +13,21 @@ export const DEFAULT_COLLAPSE_MODIFIERS: CollapseModifiers = {
   methodDice: {},
   totalAttackDefense: 0,
   totalAll: 0,
+  collapseLimit: 6,
 };
 
 // Back-fills any fields missing from a partial/legacy save (same pattern as
 // engramState.ts's withUsesLeft) so every caller can rely on every field
 // being present, without needing a migration step.
 export function withCollapseModifiers(saved?: Partial<CollapseModifiers> | null): CollapseModifiers {
-  return {
+  const merged = {
     ...DEFAULT_COLLAPSE_MODIFIERS,
     ...saved,
     methodDice: { ...(saved?.methodDice ?? {}) },
   };
+  const limit = Math.round(merged.collapseLimit);
+  merged.collapseLimit = Number.isFinite(limit) ? Math.max(1, Math.min(6, limit)) : 6;
+  return merged;
 }
 export const DEFAULT_HP_COUNTER = 1;
 export const DEFAULT_APPROACH: ApproachStats = {

@@ -305,7 +305,12 @@ export function ApproachPanel({
           );
         })}
       </div>
-      <GanbareControl onReceiveGanbare={onReceiveGanbare} />
+      {/* No Dice Mode: "receive Ganbare!" restores an Overloaded die to a
+          Method pool, but dice are physical now — there's no in-app die
+          left to restore, so the whole frosted-glass receive control is
+          dropped (giving Ganbare! — spending your own Charge — is
+          unaffected; that's the HP panel's separate button). */}
+      {!noDiceMode && <GanbareControl onReceiveGanbare={onReceiveGanbare} />}
     </div>
   );
 }

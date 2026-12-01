@@ -391,50 +391,39 @@ const CharMgmt: React.FC = () => {
                 }}
               />
 
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${isActive ? 3 : 4}, 1fr)`,
+                  gap: '0.5rem',
+                  alignItems: 'stretch',
+                }}
+              >
                 {!isActive && (
                   <button onClick={() => activateSlot(slotNum)}>Load Character</button>
                 )}
                 <button onClick={() => exportSlot(slotNum)} disabled={!hasData}>Export</button>
-                <label style={{ cursor: 'pointer' }}>
-                  <input
-                    type="file"
-                    accept=".json"
-                    style={{ display: 'none' }}
-                    ref={(el) => { fileInputRefs.current[i] = el }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file) {
-                        importSlot(slotNum, file)
-                        e.target.value = ''
-                      }
-                    }}
-                  />
-                  <span
-                    className="button-like"
-                    style={{
-                      display: 'inline-block',
-                      padding: '0.4rem 0.85rem',
-                      border: '1px solid var(--border)',
-                      borderRadius: 4,
-                      background: 'var(--surface)',
-                      fontSize: '0.95rem',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                    }}
-                  >
-                    Import
-                  </span>
-                </label>
-                <div style={{ marginLeft: 'auto' }}>
-                  <button
-                    onClick={() => deleteSlot(slotNum)}
-                    disabled={!hasData}
-                    style={{ color: 'var(--error, #f66)', borderColor: 'var(--error, #f66)' }}
-                  >
-                    Delete
-                  </button>
-                </div>
+                <input
+                  type="file"
+                  accept=".json"
+                  style={{ display: 'none' }}
+                  ref={(el) => { fileInputRefs.current[i] = el }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) {
+                      importSlot(slotNum, file)
+                      e.target.value = ''
+                    }
+                  }}
+                />
+                <button type="button" onClick={() => fileInputRefs.current[i]?.click()}>Import</button>
+                <button
+                  onClick={() => deleteSlot(slotNum)}
+                  disabled={!hasData}
+                  style={{ color: 'var(--error, #f66)', borderColor: 'var(--error, #f66)' }}
+                >
+                  Delete
+                </button>
               </div>
             </div>
           )

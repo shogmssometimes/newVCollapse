@@ -269,6 +269,13 @@ export function ApproachPanel({
                   {core[coreField]}
                 </span>
               </div>
+              {/* No Dice Mode: each row is just a small static name/value
+                  card now (no dice track filling the rest of the row's
+                  width), so let the group's 1-2 Methods sit side by side
+                  instead of stacking full-width with empty space to their
+                  right — Dice Mode keeps the original full-width stack,
+                  since its track still needs that width. */}
+              <div className={noDiceMode ? "method-group-rows-nodice" : undefined}>
               {fields.map((field) => {
                 const baseRating = computeMethodRating(approach[field], field, collapseModifiers);
                 const wardrobeBonus = approachWardrobeBonus[field] ?? 0;
@@ -301,6 +308,7 @@ export function ApproachPanel({
                   />
                 );
               })}
+              </div>
             </div>
           );
         })}

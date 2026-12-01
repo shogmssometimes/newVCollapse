@@ -1255,6 +1255,25 @@ body::after {
   flex-wrap: nowrap;
 }
 
+/* No Dice Mode: a group's 1-2 Method rows are now just small name/value
+   cards (no dice track to fill the rest of a full-width row with), so lay
+   them out side by side instead of stacked with a lot of empty space to
+   their right. Each row sizes to its card instead of stretching. */
+.method-group-rows-nodice {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.method-group-rows-nodice .method-row {
+  flex: 1 1 120px;
+  max-width: calc(50% - 4px);
+}
+.method-group-rows-nodice .method-row-roll-static {
+  width: 100%;
+  min-width: 0;
+}
+
 .method-row.error .method-row-roll {
   animation: approach-die-error 420ms ease;
   border-color: #ff5c5c;

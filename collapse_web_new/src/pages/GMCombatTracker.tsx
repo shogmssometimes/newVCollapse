@@ -1436,9 +1436,13 @@ type RunCardProps = {
   onGoTo: (i: number) => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
+  /** Whether ← can step back right now — true whenever index > 0, or at
+   * index 0 when Round > 1 (stepping back into the previous round's last
+   * combatant). Only Round 1, combatant 1 has nowhere to go. */
+  canGoPrev: boolean;
 };
 
-const RunCard: React.FC<RunCardProps> = ({ c, index, total, onChange, onPrev, onNext, onGoTo, onMoveUp, onMoveDown }) => {
+const RunCard: React.FC<RunCardProps> = ({ c, index, total, onChange, onPrev, onNext, onGoTo, onMoveUp, onMoveDown, canGoPrev }) => {
   const [rollMethod, setRollMethod] = useState<MethodKey | null>(null);
   const [noDice, setNoDice] = useState(() => isNoDiceMode());
   useEffect(() => subscribeNoDiceMode(() => setNoDice(isNoDiceMode())), []);
@@ -1447,10 +1451,12 @@ const RunCard: React.FC<RunCardProps> = ({ c, index, total, onChange, onPrev, on
   const onNextRef = useRef(onNext);
   const indexRef = useRef(index);
   const totalRef = useRef(total);
+  const canGoPrevRef = useRef(canGoPrev);
   onPrevRef.current = onPrev;
   onNextRef.current = onNext;
   indexRef.current = index;
   totalRef.current = total;
+  canGoPrevRef.current = canGoPrev;
 
   useEffect(() => {
     const el = cardRef.current;
@@ -1466,7 +1472,7 @@ const RunCard: React.FC<RunCardProps> = ({ c, index, total, onChange, onPrev, on
       const dy = Math.abs(e.changedTouches[0].clientY - startY);
       if (Math.abs(dx) > 55 && dy < Math.abs(dx) * 0.7) {
         if (dx < 0 && totalRef.current > 1) onNextRef.current();
-        else if (dx > 0 && indexRef.current > 0) onPrevRef.current();
+        else if (dx > 0 && canGoPrevRef.current) onPrevRef.current();
       }
     };
 
@@ -1532,8 +1538,8 @@ const RunCard: React.FC<RunCardProps> = ({ c, index, total, onChange, onPrev, on
         <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
           <div style={{ display: "flex", gap: 6 }}>
             <button
-              onClick={onPrev} disabled={index === 0}
-              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, color: index === 0 ? "rgba(255,255,255,0.18)" : "#f8f9fa", padding: "0.4rem 0.85rem", fontSize: "1.1rem", cursor: index === 0 ? "default" : "pointer" }}
+              onClick={onPrev} disabled={!canGoPrev}
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, color: canGoPrev ? "#f8f9fa" : "rgba(255,255,255,0.18)", padding: "0.4rem 0.85rem", fontSize: "1.1rem", cursor: canGoPrev ? "pointer" : "default" }}
             >←</button>
             <button
               onClick={onNext} disabled={total <= 1}
@@ -2333,24 +2339,31 @@ export default function GMCombatTracker() {
           index={safeIndex}
           total={combatants.length}
           onChange={updateCombatant}
-          onPrev={() => setRunIndex((i) => {
-            if (i > 0) return i - 1;
+          onPrev={() => {
+            if (safeIndex > 0) { setRunIndex(safeIndex - 1); return; }
             // Already at the first combatant — step back across the round
             // boundary into the last combatant of the previous round,
             // mirroring onNext's forward wrap. No-op at Round 1 (there's no
-            // round 0 to go back into).
-            if (round <= 1) return i;
-            setRound((r) => r - 1);
-            return combatants.length > 0 ? combatants.length - 1 : 0;
-          })}
-          onNext={() => setRunIndex((i) => {
-            const next = i + 1;
-            if (next >= combatants.length) { setRound((r) => r + 1); return 0; }
-            return next;
-          })}
+            // round 0 to go back into). Both setters are called directly
+            // here (not nested inside a setRunIndex updater) so neither
+            // double-fires under StrictMode's double-invoke of updaters.
+            if (round <= 1) return;
+            setRound(round - 1);
+            setRunIndex(combatants.length > 0 ? combatants.length - 1 : 0);
+          }}
+          onNext={() => {
+            const next = safeIndex + 1;
+            if (next >= combatants.length) {
+              setRound(round + 1);
+              setRunIndex(0);
+              return;
+            }
+            setRunIndex(next);
+          }}
           onGoTo={setRunIndex}
           onMoveUp={() => { moveCombatant(combatants[safeIndex].id, "up"); setRunIndex((i) => Math.max(0, i - 1)); }}
           onMoveDown={() => { moveCombatant(combatants[safeIndex].id, "down"); setRunIndex((i) => Math.min(combatants.length - 1, i + 1)); }}
+          canGoPrev={safeIndex > 0 || round > 1}
         />
       )}
 

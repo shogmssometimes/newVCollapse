@@ -841,15 +841,16 @@ body::-webkit-scrollbar {
 }
 
 .collapse-overlay {
-  position: absolute;
+  /* Fixed to the viewport (not the scrolling HUD panel) so the card stays
+   * visible no matter where the HUD is scrolled when collapse triggers. */
+  position: fixed;
   inset: 0;
   z-index: 10000;
   background: rgba(10, 8, 8, 0.93);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding-top: clamp(40px, 12vh, 120px);
-  border-radius: 8px;
+  border-radius: 0;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }

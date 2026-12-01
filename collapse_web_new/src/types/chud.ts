@@ -91,7 +91,7 @@ export interface SaveState {
   secondary?: SecondaryStats;
   shortRest?: boolean;
   /** Whether this character has ever been downed (HP hit 0) before — gates
-   * the one-time "Choose Your Path" (Live/Survive/Die) notification. */
+   * the one-time "Choose Your Path" (Live/Suffer/Die) notification. */
   hasBeenDownedBefore?: boolean;
   /** The table the player chose to roll on each time they're downed, set by
    * the one-time "Choose Your Path" notification. */

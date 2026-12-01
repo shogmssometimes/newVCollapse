@@ -74,7 +74,7 @@ export type PendingNotification = {
   effect: NotificationEffect;
   createdAt: number;
   /** When present, this notification is rendered as a set of mutually
-   * exclusive choice buttons (e.g. "Choose Your Path: Live/Survive/Die")
+   * exclusive choice buttons (e.g. "Choose Your Path: Live/Suffer/Die")
    * instead of the usual hold-to-accept/swipe-to-cancel gesture. */
   choices?: NotificationChoice[];
   /** An embedded die roll to display alongside the detail text. */
@@ -234,7 +234,7 @@ export function queueHpZeroNotificationsIfNeeded(
         {
           choices: [
             { key: "live", label: "Live" },
-            { key: "survive", label: "Survive" },
+            { key: "survive", label: "Suffer" },
             { key: "die", label: "Die" },
           ],
         }

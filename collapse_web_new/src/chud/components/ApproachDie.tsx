@@ -654,9 +654,23 @@ export function ApproachDie({
   // METHOD_ARM_MS to elapse before showing anything — a press that
   // doesn't visibly react right away reads as broken and players let go
   // before it ever arms.
+  // No Dice Mode: a plain tap spends one die from this Method's pool (base
+  // pool first, falling back to Wardrobe once the base pool is empty) —
+  // the physical die at the table gets set aside, and the app just keeps
+  // the matching count so the printed total stays honest between here and
+  // the table. Nothing restores it except Full Rest (resetApproachOverload,
+  // same as Dice Mode) or a friend's Ganbare! — no tap-to-undo, by the same
+  // "no silent restore" reasoning as toggleOverloadApproachPip above.
+  const handleNdmTap = () => {
+    if (!onOverload) return
+    if (available > 0) onOverload(1, 0)
+    else if (wardrobeAvail > 0) onOverload(0, 1)
+  }
+
   const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
-    // No Dice Mode: the hold-then-swipe roll gesture does nothing — pips
-    // are tapped directly instead (see the pip-rendering block below).
+    // No Dice Mode: the hold-then-swipe roll gesture does nothing — a
+    // plain tap (handleNdmTap, wired via onClick below) spends a die
+    // instead.
     if (noDiceMode) return
     if (poolMax <= 0) return
     rolledThisGesture.current = false
@@ -1240,13 +1254,14 @@ export function ApproachDie({
         className={`method-row-roll${noDiceMode ? " method-row-roll-static" : ""}`}
         aria-label={
           noDiceMode
-            ? `${label}: ${baseRating} dice${wardrobeBonus > 0 ? `, plus ${wardrobeBonus} from Wardrobe` : ""}. Physical dice — track this Method's pool at the table.`
+            ? `${label}: ${poolMax} of ${baseRating + wardrobeBonus} dice remaining${wardrobeBonus > 0 ? ` (${baseRating} base, ${wardrobeBonus} from Wardrobe)` : ""}. Physical dice — tap to spend one at the table; only Full Rest or a friend's Ganbare! bring it back.`
             : `${label}, ${available} of ${baseRating} base dice available${displayWardrobeBonus > 0 ? `, plus ${displayWardrobeAvail} of ${displayWardrobeBonus} from Wardrobe` : ""}. ${rollHint}.`
         }
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onClick={noDiceMode ? handleNdmTap : undefined}
         onContextMenu={(event) => event.preventDefault()}
       >
         <span
@@ -1264,15 +1279,25 @@ export function ApproachDie({
             ({methodDiceModifier > 0 ? "+" : "−"}{Math.abs(methodDiceModifier)})
           </span>
         )}
-        {/* No Dice Mode: dice are physical now — the app just prints the
-            Method's current max (base rating, plus any Wardrobe bonus in
-            gold) as a reference, same as a printed character sheet. No
-            pip track, no tap-to-Overload, no "Charges Spent" overlay —
-            there's nothing in-app left to spend or restore. */}
+        {/* No Dice Mode: dice are physical, tracked at the table — but a
+            tap here still spends one in-app (base pool first, then
+            Wardrobe) so the printed total stays trustworthy between
+            sessions. The current remaining total (what's actually left to
+            roll) is the headline number; the base/Wardrobe split is kept
+            as smaller, illustrative detail next to it rather than
+            something the player has to add up themselves. Only Full Rest
+            or a friend's Ganbare! restore a spent die — no tap-to-undo. */}
         {noDiceMode && (
           <span className="method-row-static-value">
-            {baseRating}
-            {wardrobeBonus > 0 && <span className="method-row-wardrobe-bonus">+{wardrobeBonus}</span>}
+            <span className={`method-row-static-total${poolMax <= 0 && baseRating + wardrobeBonus > 0 ? " depleted" : ""}`}>
+              {poolMax}
+            </span>
+            {wardrobeBonus > 0 && (
+              <span className="method-row-static-breakdown">
+                ({available}
+                {wardrobeBonus > 0 && <span className="method-row-wardrobe-bonus"> +{wardrobeAvail}</span>})
+              </span>
+            )}
           </span>
         )}
       </button>

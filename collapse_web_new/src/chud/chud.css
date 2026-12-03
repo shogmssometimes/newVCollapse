@@ -1377,25 +1377,41 @@ body::after {
    (the player already knows this; the hold-progress-fill sweep and the
    popup are enough feedback) — the Method name now fills the box alone,
    at a larger size since the row has nothing else competing for space. */
-/* No Dice Mode: the row is read-only reference text now (dice are
-   physical) — widen the box and stack name/value instead of the fixed
-   64px square sized only for a name, and drop the pointer cursor since
-   there's no gesture left to invite. */
+/* No Dice Mode: the row prints the Method's current total as a reference
+   (dice are physical), but a tap still spends one in-app — widen the box
+   and stack name/value instead of the fixed 64px square sized only for a
+   name, and use a pointer cursor again now that a tap does something. */
 .method-row-roll-static {
   width: auto;
   min-width: 64px;
   flex-direction: column;
   gap: 2px;
-  cursor: default;
+  cursor: pointer;
   padding: 6px 10px;
 }
 .method-row-static-value {
-  font-size: 1rem;
-  font-weight: 700;
-  color: rgba(248, 250, 252, 0.92);
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+}
+/* The remaining total (what's actually left to spend) is the headline
+   number — bigger and bolder than the base/Wardrobe breakdown next to it,
+   which is illustrative detail only, not something to add up by hand. */
+.method-row-static-total {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: rgba(248, 250, 252, 0.95);
+}
+.method-row-static-total.depleted {
+  color: rgba(255, 92, 92, 0.85);
+}
+.method-row-static-breakdown {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(248, 250, 252, 0.55);
 }
 .method-row-wardrobe-bonus {
-  margin-left: 0.25em;
+  margin-left: 0.15em;
   color: #ffd43b;
 }
 
